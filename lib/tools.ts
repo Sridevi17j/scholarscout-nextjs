@@ -135,16 +135,17 @@ export const LOCAL_TOOL_SCHEMAS = [
 async function searchWeb(query: string): Promise<string> {
   if (!hasSearch()) return "Web search is not set up (no TAVILY_API_KEY). Use get_saved_scholarships instead.";
   const client = tavily({ apiKey: process.env.TAVILY_API_KEY });
-  const { results } = await client.search(query, { maxResults: 5, includeDomains: TRUSTED_SITES });
+  // 4 results x 500 characters: enough to spot a scholarship, small enough for free-tier token limits.
+  const { results } = await client.search(query, { maxResults: 4, includeDomains: TRUSTED_SITES });
   if (!results.length) return "No results on the trusted sites. Try a shorter query.";
-  return results.map((r) => `[${r.title}](${r.url})\n${(r.content || "").slice(0, 900)}`).join("\n\n");
+  return results.map((r) => `[${r.title}](${r.url})\n${(r.content || "").slice(0, 500)}`).join("\n\n");
 }
 
 async function readPage(url: string): Promise<string> {
   if (!hasSearch()) return "Web search is not set up (no TAVILY_API_KEY), so pages can't be opened.";
   const client = tavily({ apiKey: process.env.TAVILY_API_KEY });
   const { results } = await client.extract([url]);
-  return results[0]?.rawContent?.slice(0, 4000) || "Could not read this page.";
+  return results[0]?.rawContent?.slice(0, 2500) || "Could not read this page.";
 }
 
 // ---------------- 3. EMAIL ----------------

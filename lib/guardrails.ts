@@ -6,8 +6,8 @@ export const ADMISSION_NO = /^\d{2}[A-Z]{2,4}\d{3}$/;
 
 /** COST guardrails: max calls per run for each tool. */
 export const TOOL_LIMITS: Record<string, number> = {
-  search_web: 3, // 1 Tavily credit each
-  read_page: 6,
+  search_web: 2, // 1 Tavily credit each; also keeps the LLM prompt small
+  read_page: 3,
   send_email: 2, // never spam the student
   check_eligibility: 3,
 };

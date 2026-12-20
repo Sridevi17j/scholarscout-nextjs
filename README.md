@@ -82,7 +82,7 @@ Ask it "show me student 23CSE001".
 - **Input:** the admission number must look like `23CSE001`, or the agent never starts (400).
 - **Scope:** the agent can only read and email the student whose number was typed (the harness fixes the admission number).
 - **Output, before `send_email`:** every link must have passed `check_eligibility` in this run, at most 6, none emailed before.
-- **Cost:** at most 3 searches, 6 pages, 2 send attempts and 14 LLM steps per run.
+- **Cost:** at most 2 searches, 3 pages, 2 send attempts and 14 LLM steps per run, and every LLM request is kept small (free-tier token limits).
 
 ## Demo (about 8 minutes)
 1. Students miss scholarships: show the 15 students in Atlas.

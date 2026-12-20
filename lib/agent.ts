@@ -26,7 +26,7 @@ You have access to these tools: get_student, get_saved_scholarships and save_sch
 Follow this approach:
 1. Call get_student with the admission number. If the student is not found, stop and say so.
 2. Call get_saved_scholarships: open scholarships found in earlier searches, with their rules.
-3. Use search_web 2 or 3 times to find anything new. Queries that work well on the trusted sites:
+3. Use search_web once or twice (at most 2) to find anything new. Queries that work well on the trusted sites:
    "NSP scholarship 2026-27 last date", "AICTE Pragati Saksham Swanath scholarship last date",
    "PM-USP central sector scholarship last date", "Pudhumai Penn Tamil Pudhalvan engineering students",
    plus one built from the profile, e.g. "scholarship BC engineering students Tamil Nadu last date".
@@ -48,8 +48,27 @@ When you are done, reply with a short summary of what you matched and what you s
 Today is ${todayISO()}.`;
 }
 
+/**
+ * Keep every LLM request small. Groq's free tier counts every token of every request (8,000 a minute), and the
+ * conversation grows with each tool result. Once check_eligibility has run, the raw search results and pages are
+ * no longer needed, so we shorten them in the history the LLM sees again.
+ */
+const BULKY_TOOLS = new Set(["search_web", "read_page", "get_saved_scholarships"]);
+function compactHistory(messages: ChatCompletionMessageParam[], toolNameById: Map<string, string>) {
+  for (const m of messages) {
+    if (m.role === "tool" && typeof m.content === "string" && m.content.length > 300) {
+      if (BULKY_TOOLS.has(toolNameById.get(m.tool_call_id) ?? "")) m.content = m.content.slice(0, 300) + " …(shortened, already used)";
+    }
+  }
+}
+
+// Stop starting new LLM calls after this long, so the reply always arrives before Vercel's maxDuration (300 s).
+const RUN_BUDGET_MS = 240_000;
+
 export async function runAgent(admissionNo: string, emit: (e: AgentEvent) => void, preferredModel?: string) {
   const state: RunState = newRunState(admissionNo);
+  const deadline = Date.now() + RUN_BUDGET_MS;
+  const toolNameById = new Map<string, string>();
   const db = await connectStudentsDb();
   const modelsUsed: string[] = [];
   try {
@@ -70,7 +89,13 @@ export async function runAgent(admissionNo: string, emit: (e: AgentEvent) => voi
     ];
 
     for (let step = 0; step < MAX_STEPS; step++) {
-      const { completion, model } = await chat({ messages, tools, tool_choice: "auto", temperature: 0.2 }, preferredModel);
+      if (state.checked) compactHistory(messages, toolNameById);
+      const { completion, model } = await chat(
+        { messages, tools, tool_choice: "auto", temperature: 0.2 },
+        preferredModel,
+        deadline,
+        (label, ms) => emit({ type: "wait", model: label, seconds: Math.ceil(ms / 1000) }),
+      );
       if (!modelsUsed.includes(model)) {
         modelsUsed.push(model);
         emit({ type: "brain", model });
@@ -83,6 +108,7 @@ export async function runAgent(admissionNo: string, emit: (e: AgentEvent) => voi
 
       for (const call of calls) {
         const name = call.function.name;
+        toolNameById.set(call.id, name);
         let args: Record<string, unknown> = {};
         try {
           args = JSON.parse(call.function.arguments || "{}");

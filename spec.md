@@ -51,6 +51,7 @@ Success: `200`, `Content-Type: text/event-stream`. Each event is one line `data:
 | `type` | Fields | Meaning |
 |---|---|---|
 | `brain` | `model` | an LLM answered, as `provider:model` (a second one means fallback) |
+| `wait` | `model`, `seconds` | the LLM is rate limited (Groq free tier: 8,000 tokens/minute); the agent waits and retries |
 | `start` | `node`, `args?` | the agent called a tool (`args` only for `search_web`, `read_page`) |
 | `node` | `node`, `log: string[]`, `student?: {name, course, department, year}` | the tool finished; `log` is plain English. Lines starting `x ` are failures, `✓ ` passes |
 | `done` | `outcome, dry_run, email: {to, subject, body} \| null, student: {name, email} \| null, matches: Match[], skipped: string[], models_used: string[]` | last event of a run. `student: null` means not found |

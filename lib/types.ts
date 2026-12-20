@@ -81,6 +81,7 @@ export type Match = {
 /** Server-sent events from POST /api/find (see spec.md). */
 export type AgentEvent =
   | { type: "brain"; model: string }
+  | { type: "wait"; model: string; seconds: number }
   | { type: "start"; node: string; args?: Record<string, unknown> }
   | {
       type: "node";

@@ -46,7 +46,7 @@ export default function Working({
           {student ? `Hi ${student.name.split(" ")[0]} 👋` : `Looking up ${admissionNo}…`}
         </h2>
         <p className="mb-5 text-[15px] text-muted">
-          {student ? `${student.course} ${student.department} · Year ${student.year}. Finding scholarships that fit you…` : "This takes about a minute."}
+          {student ? `${student.course} ${student.department} · Year ${student.year}. Finding scholarships that fit you…` : "This takes one to three minutes."}
         </p>
         <ol className="grid gap-3">
           {STAGES.map((s, i) => (
