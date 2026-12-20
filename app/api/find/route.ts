@@ -5,7 +5,7 @@ import { ADMISSION_NO } from "@/lib/guardrails";
 import { hasLlm } from "@/lib/llm";
 import type { AgentEvent } from "@/lib/types";
 
-export const maxDuration = 120; // seconds; a full run is usually 20-60 s
+export const maxDuration = 300; // seconds (the Vercel Hobby maximum); a full run is usually 30-90 s
 
 export async function POST(req: Request) {
   let body: { admission_no?: unknown; model?: unknown };

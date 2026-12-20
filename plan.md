@@ -17,8 +17,8 @@ Students (type an admission number, read the result, get an email). The college/
 Login, admin pages, editing students in the UI, applying on the student's behalf, payments, non-Tamil Nadu rules.
 
 ## Open questions
-- Which NVIDIA model gives the most reliable tool calls on the free tier? (default `openai/gpt-oss-120b`, fallback `meta/llama-3.3-70b-instruct`)
-- Vercel Hobby time limit: a run is 20-60 s; `maxDuration` is 120 s.
+- Which NVIDIA model gives the most reliable tool calls on the free tier? Default `moonshotai/kimi-k3.1-pro`, then `z-ai/glm-5.3-flash`, then `nvidia/nemotron-3-ultra-550b-a55b`. NVIDIA retires models often (gpt-oss-120b on 3 Sep 2026, llama-3.3-70b on 26 Aug 2026), so keep `NVIDIA_MODEL` easy to change.
+- Vercel Hobby time limit: a run is 30-90 s; `maxDuration` is 300 s.
 
 ## Task 0: Scaffold (Planner) ✅
 - [x] `create-next-app` (App Router, TS, Tailwind), folders `components/`, `app/api/`, `lib/`

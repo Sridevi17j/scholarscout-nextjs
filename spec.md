@@ -33,12 +33,12 @@ All JSON. Types are in `lib/types.ts`.
 What is connected. Never returns secrets.
 ```json
 200 { "db": true, "search": "live" | "off", "email": "gmail" | "dry-run",
-      "llm": { "provider": "nvidia", "models": ["openai/gpt-oss-120b"], "ready": true },
+      "llm": { "provider": "nvidia", "models": ["moonshotai/kimi-k3.1-pro", "z-ai/glm-5.3-flash"], "ready": true },
       "mcp_endpoint": false }
 ```
 
 ### `POST /api/find`
-Request: `{ "admission_no": "23CSE001", "model": "openai/gpt-oss-120b" }` (`model` optional: which `NVIDIA_MODEL` entry goes first)
+Request: `{ "admission_no": "23CSE001", "model": "z-ai/glm-5.3-flash" }` (`model` optional: which `NVIDIA_MODEL` entry goes first)
 
 Errors (plain JSON, before the stream starts):
 | Status | Body | When |

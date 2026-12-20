@@ -56,7 +56,7 @@ Before each demo: `npm run seed -- --reset-memory` so the email goes out again.
 | `MONGODB_URI` | yes | Atlas connection string. Atlas Network Access must allow `0.0.0.0/0` (Vercel IPs change). |
 | `MONGODB_DB` | no | `scholarscout` (default) |
 | `NVIDIA_API_KEY` | yes | from build.nvidia.com |
-| `NVIDIA_MODEL` | no | default `openai/gpt-oss-120b,meta/llama-3.3-70b-instruct` |
+| `NVIDIA_MODEL` | no | default `moonshotai/kimi-k3.1-pro,z-ai/glm-5.3-flash,nvidia/nemotron-3-ultra-550b-a55b` |
 | `TAVILY_API_KEY` | no | live web search; without it, saved scholarships only |
 | `SEND_EMAILS` | no | `false` = dry run (default), `true` = really send |
 | `GMAIL_ADDRESS` | if sending | your Gmail |
@@ -64,7 +64,7 @@ Before each demo: `npm run seed -- --reset-memory` so the email goes out again.
 | `MCP_AUTH_TOKEN` | no | turns on `/api/mcp` |
 
 3. Deploy. Seed the Atlas database once from your laptop with `npm run seed` (same `MONGODB_URI`).
-4. Open the site, try `23CSE001` and `22CSE009`. A run takes 20-60 s (`maxDuration` is 120 s).
+4. Open the site, try `23CSE001` and `22CSE009`. A run takes 30-90 s (`maxDuration` is 300 s).
 
 ## Use the MCP server from Claude Desktop / Cursor (optional)
 Set `MCP_AUTH_TOKEN` on Vercel, then add a remote MCP server:

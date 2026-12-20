@@ -78,7 +78,14 @@ export async function runAgent(admissionNo: string, emit: (e: AgentEvent) => voi
       const msg = completion.choices[0]?.message;
       if (!msg) break;
       const calls = (msg.tool_calls || []).filter((c) => c.type === "function");
-      messages.push({ role: "assistant", content: msg.content ?? "", tool_calls: calls.length ? calls : undefined });
+      // Some reasoning models (e.g. Kimi) need their reasoning sent back with the tool calls.
+      const reasoning = (msg as { reasoning_content?: string }).reasoning_content;
+      messages.push({
+        role: "assistant",
+        content: msg.content ?? "",
+        tool_calls: calls.length ? calls : undefined,
+        ...(reasoning ? { reasoning_content: reasoning } : {}),
+      } as ChatCompletionMessageParam);
       if (!calls.length) break; // the model is done
 
       for (const call of calls) {
@@ -120,6 +127,11 @@ export async function runAgent(admissionNo: string, emit: (e: AgentEvent) => voi
             ev.student = { name: n, course, department, year };
           }
           emit(ev);
+        }
+        if (name === "get_student" && !state.student && /^(Error from|Tool get_student failed)/.test(result)) {
+          // The database itself failed (bad MONGODB_URI, Atlas network access...): that is an error, not "not found".
+          emit({ type: "error", message: `Could not read the student database: ${result.slice(0, 300)}` });
+          return;
         }
         if (name === "get_student" && !state.student) {
           // Not found: stop here, no need to spend more LLM calls.
