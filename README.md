@@ -57,7 +57,7 @@ Before each demo: `npm run seed -- --reset-memory` so the email goes out again.
 | `MONGODB_DB` | no | `scholarscout` (default) |
 | `GROQ_API_KEY` | yes* | from console.groq.com. Main LLM (`openai/gpt-oss-120b`) |
 | `NVIDIA_API_KEY` | yes* | from build.nvidia.com. Backup LLM |
-| `GROQ_MODEL` / `NVIDIA_MODEL` | no | defaults `openai/gpt-oss-120b` / `poolside/laguna-xs-2.1,nvidia/nemotron-3.5-super-vl-120b-a12b` |
+| `GROQ_MODEL` / `NVIDIA_MODEL` | no | defaults `openai/gpt-oss-120b,openai/gpt-oss-20b` / `poolside/laguna-xs-2.1,nvidia/nemotron-3.5-super-vl-120b-a12b` |
 | `LLM_TIMEOUT_MS` | no | `20000`: time each model gets before the next one is tried |
 | `TAVILY_API_KEY` | no | live web search; without it, saved scholarships only |
 | `SEND_EMAILS` | no | `false` = dry run (default), `true` = really send |
@@ -65,7 +65,7 @@ Before each demo: `npm run seed -- --reset-memory` so the email goes out again.
 | `GMAIL_APP_PASSWORD` | if sending | 16-letter App Password, spaces are fine |
 | `MCP_AUTH_TOKEN` | no | turns on `/api/mcp` |
 
-\* At least one LLM key. Set both: Groq answers first, NVIDIA takes over on a rate limit, timeout or retired model.
+\* At least one LLM key. Set both: Groq answers first. Groq's free tier allows 8,000 tokens a minute per model, so when a model is rate limited the next one (gpt-oss-20b, then NVIDIA) answers that step instead of waiting. A run takes about 1 to 2.5 minutes on free keys.
 
 3. Deploy. Seed the Atlas database once from your laptop with `npm run seed` (same `MONGODB_URI`).
 4. Open the site, try `23CSE001` and `22CSE009`. A run takes 30-90 s (`maxDuration` is 300 s).

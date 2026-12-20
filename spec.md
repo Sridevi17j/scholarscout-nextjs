@@ -11,6 +11,7 @@ A student types their **admission number** (e.g. `23CSE001`). The agent:
 - **F1 Lookup**: admission number in, student record out. Unknown number: "We couldn't find ..." state.
 - **F2 Web search**: Tavily, limited to trusted domains (scholarships.gov.in, aicte.gov.in, buddy4study.com, tn.gov.in, ...). Without `TAVILY_API_KEY`, saved scholarships only.
 - **F3 LLM**: Groq first (`GROQ_API_KEY`, `openai/gpt-oss-120b`), NVIDIA as backup (`NVIDIA_API_KEY`, `poolside/laguna-xs-2.1`, `nvidia/nemotron-3.5-super-vl-120b-a12b`). Both OpenAI-compatible. `GROQ_MODEL` / `NVIDIA_MODEL` are comma-separated lists; each model gets `LLM_TIMEOUT_MS` (20 s) before the next one is tried.
+- **F3b Always checked**: if the LLM tries to stop before `check_eligibility`, it is told once to call it; if it still doesn't, the code checks the saved scholarships itself (the log says "Checked by code").
 - **F4 Rule checks**: income, CGPA, Class 12 percentile, gender, category, state, year, first graduate, government school, disability, orphan, last date. Each result has reasons like `✓ income Rs 1.8L ≤ Rs 4.5L`.
 - **F5 Email**: Gmail SMTP when `SEND_EMAILS=true`; dry run (no send, preview on the page) when false. The address always comes from MongoDB.
 - **F6 Memory**: a scholarship emailed once is never emailed again (`scholarship_emails`). A second run still shows it, marked "Emailed to you earlier".

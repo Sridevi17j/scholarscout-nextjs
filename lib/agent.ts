@@ -11,7 +11,7 @@ import { connectStudentsDb } from "./mcp-client";
 import { todayISO } from "./students";
 import { LOCAL_TOOL_SCHEMAS, newRunState, rememberLookup, runLocalTool, sendEmailsEnabled, type RunState } from "./tools";
 import { friendly } from "./friendly";
-import type { AgentEvent, Match } from "./types";
+import type { AgentEvent, Match, SavedScholarship } from "./types";
 
 // record_emailed stays on the MCP server for other clients, but the agent doesn't need it:
 // send_email records what it sent by itself, so memory never depends on the LLM remembering a step.
@@ -24,12 +24,13 @@ You can handle scholarships, fee concessions and fellowships for students only.
 You have access to these tools: get_student, get_saved_scholarships and save_scholarship
 (the college's MongoDB database, via MCP), search_web, read_page, check_eligibility and send_email.
 Follow this approach:
-1. Call get_student with the admission number. If the student is not found, stop and say so.
-2. Call get_saved_scholarships: open scholarships found in earlier searches, with their rules.
+1. Call get_student with the admission number AND get_saved_scholarships (open scholarships found in earlier
+   searches, with their rules), both in your first turn. If the student is not found, stop and say so.
+2. Read the student's profile (category, income, gender, year...) before you search.
 3. Use search_web once or twice (at most 2) to find anything new. Queries that work well on the trusted sites:
    "NSP scholarship 2026-27 last date", "AICTE Pragati Saksham Swanath scholarship last date",
    "PM-USP central sector scholarship last date", "Pudhumai Penn Tamil Pudhalvan engineering students",
-   plus one built from the profile, e.g. "scholarship BC engineering students Tamil Nadu last date".
+   plus one built from THIS student's profile, e.g. "<their category> <their gender> engineering students Tamil Nadu scholarship last date".
    Use read_page when a result doesn't show the rules, amount or last date. Ignore anything whose last
    date has clearly passed. For each new scholarship you found, call save_scholarship once.
 4. Write down each scholarship's rules exactly as the page says (income limit, Class 12 percentile, CGPA,
@@ -88,6 +89,7 @@ export async function runAgent(admissionNo: string, emit: (e: AgentEvent) => voi
       { role: "user", content: `Find scholarships for admission number ${admissionNo}` },
     ];
 
+    let nudged = false;
     for (let step = 0; step < MAX_STEPS; step++) {
       if (state.checked) compactHistory(messages, toolNameById);
       const { completion, model } = await chat(
@@ -104,7 +106,19 @@ export async function runAgent(admissionNo: string, emit: (e: AgentEvent) => voi
       if (!msg) break;
       const calls = (msg.tool_calls || []).filter((c) => c.type === "function");
       messages.push({ role: "assistant", content: msg.content ?? "", tool_calls: calls.length ? calls : undefined });
-      if (!calls.length) break; // the model is done
+      if (!calls.length) {
+        // The model wants to stop. If it never checked the rules, send it back once: eligibility must be checked.
+        if (!state.checked && state.student && !nudged) {
+          nudged = true;
+          messages.push({
+            role: "user",
+            content:
+              "You have not called check_eligibility yet. Call it now with every scholarship you have (saved and new), then continue with step 5 and 6.",
+          });
+          continue;
+        }
+        break; // the model is done
+      }
 
       for (const call of calls) {
         const name = call.function.name;
@@ -158,6 +172,16 @@ export async function runAgent(admissionNo: string, emit: (e: AgentEvent) => voi
           return;
         }
       }
+    }
+
+    if (state.student && !state.checked) {
+      // Safety net: the LLM still skipped the rule check, so the code checks the saved scholarships itself.
+      // (Eligibility is decided by code anyway; this only makes sure the student always gets an answer.)
+      const saved = JSON.parse(await db.call("get_saved_scholarships", {})) as SavedScholarship[];
+      const list = saved.map(({ rules, ...s }) => ({ ...s, ...rules }));
+      emit({ type: "start", node: "check_eligibility" });
+      const result = await runLocalTool(state, "check_eligibility", { admission_no: admissionNo, scholarships: list });
+      emit({ type: "node", node: "check_eligibility", log: ["Checked by code (the LLM skipped this step)", ...friendly("check_eligibility", {}, result)] });
     }
 
     if (!state.student) {

@@ -26,7 +26,7 @@ const PROVIDERS: Provider[] = [
     baseURL: "https://api.groq.com/openai/v1",
     keyVar: "GROQ_API_KEY",
     modelVar: "GROQ_MODEL",
-    defaults: "openai/gpt-oss-120b",
+    defaults: "openai/gpt-oss-120b,openai/gpt-oss-20b", // each Groq model has its own 8,000 tokens/minute
     timeoutMs: Number(process.env.LLM_TIMEOUT_MS || 20_000),
     // gpt-oss thinks before it answers; "low" keeps those tokens (and the free-tier token budget) small.
     extra: { reasoning_effort: "low" },
@@ -43,7 +43,7 @@ const PROVIDERS: Provider[] = [
 
 /**
  * Groq's free tier allows 8,000 tokens per minute (TPM) per model, and each request counts its prompt PLUS max_tokens.
- * So we cap the answer length, and when Groq says "rate limit, try again in 12 s" we wait instead of giving up.
+ * So we cap the answer length, and when a model is rate limited the next model answers (see coolUntil below).
  */
 const MAX_TOKENS = Number(process.env.LLM_MAX_TOKENS || 1500);
 const MAX_WAIT_MS = 30_000;
@@ -96,9 +96,14 @@ function retryAfterMs(e: unknown): number | null {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+
+// Groq's free tier answers 429 "try again in 24 s" once the minute's tokens are used up. Instead of waiting,
+// we park that model until then and let the next model (another Groq model or NVIDIA) answer this step.
+const coolUntil = new Map<string, number>();
+
 /**
  * One chat call with automatic fallback to the next model. Returns the completion and the model that answered.
- * `deadline` (ms timestamp) stops us from waiting on a rate limit past the function's time limit.
+ * Only when EVERY model is rate limited do we wait (up to 30 s), and never past `deadline` (ms timestamp).
  */
 export async function chat(
   params: Omit<ChatCompletionCreateParamsNonStreaming, "model">,
@@ -111,36 +116,49 @@ export async function chat(
   const first = all.find((m) => m.label === preferred || m.model === preferred);
   let order = first ? [first, ...all.filter((m) => m !== first)] : all;
   if (order.some((m) => !gone.has(m.label))) order = order.filter((m) => !gone.has(m.label));
-  const failures: string[] = [];
-  for (const m of order) {
-    const p = PROVIDERS.find((x) => x.name === m.provider)!;
-    const call = () =>
-      clientFor(m.provider).chat.completions.create({
-        ...params,
-        max_tokens: MAX_TOKENS,
-        ...(p.extra ?? {}),
-        model: m.model,
-      } as ChatCompletionCreateParamsNonStreaming);
-    try {
+  const failures = new Map<string, string>();
+
+  for (let round = 0; round < 4; round++) {
+    let tried = 0;
+    for (const m of order) {
+      if ((coolUntil.get(m.label) ?? 0) > Date.now()) continue; // still rate limited
+      if (failures.has(m.label) && !retryable(failures.get(m.label)!)) continue; // failed for good this step
+      const p = PROVIDERS.find((x) => x.name === m.provider)!;
+      tried++;
       try {
-        return { completion: await call(), model: m.label };
+        const completion = await clientFor(m.provider).chat.completions.create({
+          ...params,
+          max_tokens: MAX_TOKENS,
+          ...(p.extra ?? {}),
+          model: m.model,
+        } as ChatCompletionCreateParamsNonStreaming);
+        return { completion, model: m.label };
       } catch (e) {
-        // Rate limited for a few seconds: wait once and try the same model again (if there is time left).
         const wait = retryAfterMs(e);
-        if (wait === null || wait > MAX_WAIT_MS || Date.now() + wait + p.timeoutMs > deadline) throw e;
-        console.warn(`[llm] ${m.label} rate limited, waiting ${Math.ceil(wait / 1000)} s`);
-        onWait?.(m.label, wait);
-        await sleep(wait + 250);
-        return { completion: await call(), model: m.label };
+        if (wait !== null) coolUntil.set(m.label, Date.now() + wait + 250);
+        if (e instanceof OpenAI.APIError && (e.status === 404 || e.status === 410)) gone.add(m.label);
+        failures.set(m.label, short(e));
+        console.warn(`[llm] ${m.label} failed, trying the next one:`, short(e));
       }
-    } catch (e) {
-      if (e instanceof OpenAI.APIError && (e.status === 404 || e.status === 410)) gone.add(m.label);
-      failures.push(`${m.label}: ${short(e)}`);
-      console.warn(`[llm] ${m.label} failed, trying the next one:`, short(e));
     }
+    // Nothing answered. If some models are only cooling down, wait for the first one (if there is time).
+    const cooling = order.map((m) => (coolUntil.get(m.label) ?? 0) - Date.now()).filter((ms) => ms > 0);
+    if (!cooling.length && tried === 0) break;
+    if (!cooling.length) break;
+    const wait = Math.min(...cooling);
+    if (wait > MAX_WAIT_MS || Date.now() + wait + 20_000 > deadline) break;
+    console.warn(`[llm] every model is rate limited, waiting ${Math.ceil(wait / 1000)} s`);
+    onWait?.("all models", wait);
+    await sleep(wait);
   }
-  const hint = failures.some((f) => /: (404|410)\b/.test(f))
+  const list = [...failures].map(([k, v]) => `${k}: ${v}`);
+  const hint = list.some((f) => /: (404|410)\b/.test(f))
     ? " Some models are retired or unknown: set GROQ_MODEL / NVIDIA_MODEL to current models."
     : "";
-  throw new Error(`Every LLM failed. ${failures.join(" | ")}${hint}`);
+  throw new Error(`Every LLM failed. ${list.join(" | ")}${hint}`);
+}
+
+/** Rate limits are worth another try after a wait; 4xx errors like 400/404/410/413 are not. */
+function retryable(msg: string): boolean {
+  return /^429\b/.test(msg) || /timed out|502|503|504|Connection/i.test(msg);
 }
