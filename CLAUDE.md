@@ -10,7 +10,7 @@ the API contract, and `plan.md` for who does what.
 ## Stack
 - Next.js 16 App Router, TypeScript (strict), Tailwind CSS v4. Cache Components is on (`next.config.ts`).
 - MongoDB Atlas (`mongodb` driver), database `scholarscout` (`MONGODB_DB`), collections `students`, `scholarships`, `scholarship_emails`.
-- MCP: `@modelcontextprotocol/sdk`. LLM: NVIDIA (`build.nvidia.com`) through the `openai` SDK (OpenAI-compatible API).
+- MCP: `@modelcontextprotocol/sdk`. LLM: Groq first, NVIDIA (`build.nvidia.com`) as backup, both through the `openai` SDK (OpenAI-compatible APIs).
 - Web search: `@tavily/core`. Email: `nodemailer` over Gmail SMTP with an App Password.
 - Deployed on Vercel. Every route is a serverless function, so nothing may rely on a long-lived process or the local disk.
 

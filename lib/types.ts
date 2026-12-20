@@ -104,6 +104,6 @@ export type AppConfig = {
   db: boolean;
   search: "live" | "off";
   email: "gmail" | "dry-run";
-  llm: { provider: "nvidia"; models: string[]; ready: boolean };
+  llm: { models: string[]; ready: boolean }; // models as "provider:model", in fallback order
   mcp_endpoint: boolean;
 };

@@ -37,7 +37,7 @@ export default function TrustStrip({ config }: { config: AppConfig | null }) {
           <Badge ok={config.db}>🍃 MongoDB (MCP): {config.db ? "Connected" : "not set"}</Badge>
           <Badge ok={config.search === "live"}>🔎 Web search: {config.search === "live" ? "Live" : "saved only"}</Badge>
           <Badge ok={config.email === "gmail"}>📬 Email: {config.email === "gmail" ? "Gmail" : "Dry run"}</Badge>
-          <Badge ok={config.llm.ready}>🧠 NVIDIA: {config.llm.ready ? config.llm.models[0] : "no key"}</Badge>
+          <Badge ok={config.llm.ready}>🧠 LLM: {config.llm.ready ? config.llm.models[0]?.replace(":", " · ") : "no key"}</Badge>
         </div>
       )}
     </section>

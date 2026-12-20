@@ -9,7 +9,7 @@ Students (type an admission number, read the result, get an email). The college/
 ## Decisions
 - Next.js App Router + TypeScript + Tailwind, deployed on Vercel; one repo, frontend and backend together.
 - MongoDB Atlas for students, scholarships and memory. MCP server in-process (works on serverless) and also at `/api/mcp`.
-- NVIDIA API for the LLM (free key, OpenAI-compatible); model list with fallback.
+- LLM: Groq first (fastest), NVIDIA as backup; both free and OpenAI-compatible; model list with fallback.
 - Plain code decides eligibility; the LLM only reads rules off pages and writes the email.
 - Dry run by default (`SEND_EMAILS=false`).
 
@@ -17,7 +17,7 @@ Students (type an admission number, read the result, get an email). The college/
 Login, admin pages, editing students in the UI, applying on the student's behalf, payments, non-Tamil Nadu rules.
 
 ## Open questions
-- Which NVIDIA model gives the most reliable tool calls on the free tier? Default `moonshotai/kimi-k3.1-pro`, then `z-ai/glm-5.3-flash`, then `nvidia/nemotron-3-ultra-550b-a55b`. NVIDIA retires models often (gpt-oss-120b on 3 Sep 2026, llama-3.3-70b on 26 Aug 2026), so keep `NVIDIA_MODEL` easy to change.
+- LLM: tested 20 Dec 2026 with a real tool call. Groq `openai/gpt-oss-120b` 0.4 s; NVIDIA `poolside/laguna-xs-2.1` 1.1 s and `nvidia/nemotron-3.5-super-vl-120b-a12b` 2.2 s; NVIDIA kimi-k3.1-pro and glm-5.3-flash timed out; Gemini free tier not available on the key's project. Decision: Groq first, NVIDIA backup, 20 s per model.
 - Vercel Hobby time limit: a run is 30-90 s; `maxDuration` is 300 s.
 
 ## Task 0: Scaffold (Planner) ✅
@@ -31,7 +31,7 @@ Login, admin pages, editing students in the UI, applying on the student's behalf
 - [x] B3 `lib/tools.ts` `search_web`, `read_page` (Tavily, trusted sites), `send_email` (Gmail / dry run)
 - [x] B4 `lib/eligibility.ts` rule checks with ✓/✗ reasons
 - [x] B5 `lib/guardrails.ts` input, cost and email guardrails
-- [x] B6 `lib/llm.ts` NVIDIA client with fallback; `lib/agent.ts` the tool-calling loop
+- [x] B6 `lib/llm.ts` Groq + NVIDIA client with fallback; `lib/agent.ts` the tool-calling loop
 - [x] B7 `GET /api/config`, `POST /api/find` (SSE), `/api/mcp`
 
 ## Frontend tasks (branch `feature/frontend`) ✅
@@ -43,4 +43,4 @@ Login, admin pages, editing students in the UI, applying on the student's behalf
 
 ## Test (Step 4)
 - [x] Every endpoint in spec.md, AC1-AC6 with a local MongoDB and a scripted LLM
-- [ ] AC1-AC3 with real NVIDIA + Tavily + Gmail keys on the Vercel preview
+- [ ] AC1-AC3 with real Groq/NVIDIA + Tavily + Gmail keys on the Vercel preview

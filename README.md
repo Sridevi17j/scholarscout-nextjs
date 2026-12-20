@@ -25,7 +25,7 @@ This is the Next.js rebuild of the Python/LangChain version, following the 6-ste
 | `lib/tools.ts` | `search_web`, `read_page` (Tavily), `check_eligibility`, `send_email` (Gmail) |
 | `lib/eligibility.ts` | Plain code that compares rules with the student |
 | `lib/guardrails.ts` | Input, cost and email guardrails |
-| `lib/llm.ts` | NVIDIA LLM client with model fallback |
+| `lib/llm.ts` | LLM client: Groq first, NVIDIA as backup, with model fallback |
 | `scripts/seed.mjs`, `data/` | 15 demo students and 6 real scholarships |
 
 ## Why MCP runs in-process
@@ -38,7 +38,7 @@ The same server is also exposed at `/api/mcp` (Streamable HTTP, stateless), so a
 ## Run locally
 ```bash
 npm install
-cp .env.example .env.local     # fill in MONGODB_URI and NVIDIA_API_KEY at least
+cp .env.example .env.local     # fill in MONGODB_URI and GROQ_API_KEY (and NVIDIA_API_KEY as backup)
 npm run seed                   # loads 15 students + 6 scholarships into scholarscout
 npm run seed -- --my-email you@gmail.com   # 23CSE001 (Priya) now emails you
 npm run dev                    # http://localhost:3000
@@ -55,13 +55,17 @@ Before each demo: `npm run seed -- --reset-memory` so the email goes out again.
 |---|---|---|
 | `MONGODB_URI` | yes | Atlas connection string. Atlas Network Access must allow `0.0.0.0/0` (Vercel IPs change). |
 | `MONGODB_DB` | no | `scholarscout` (default) |
-| `NVIDIA_API_KEY` | yes | from build.nvidia.com |
-| `NVIDIA_MODEL` | no | default `moonshotai/kimi-k3.1-pro,z-ai/glm-5.3-flash,nvidia/nemotron-3-ultra-550b-a55b` |
+| `GROQ_API_KEY` | yes* | from console.groq.com. Main LLM (`openai/gpt-oss-120b`) |
+| `NVIDIA_API_KEY` | yes* | from build.nvidia.com. Backup LLM |
+| `GROQ_MODEL` / `NVIDIA_MODEL` | no | defaults `openai/gpt-oss-120b` / `poolside/laguna-xs-2.1,nvidia/nemotron-3.5-super-vl-120b-a12b` |
+| `LLM_TIMEOUT_MS` | no | `20000`: time each model gets before the next one is tried |
 | `TAVILY_API_KEY` | no | live web search; without it, saved scholarships only |
 | `SEND_EMAILS` | no | `false` = dry run (default), `true` = really send |
 | `GMAIL_ADDRESS` | if sending | your Gmail |
 | `GMAIL_APP_PASSWORD` | if sending | 16-letter App Password, spaces are fine |
 | `MCP_AUTH_TOKEN` | no | turns on `/api/mcp` |
+
+\* At least one LLM key. Set both: Groq answers first, NVIDIA takes over on a rate limit, timeout or retired model.
 
 3. Deploy. Seed the Atlas database once from your laptop with `npm run seed` (same `MONGODB_URI`).
 4. Open the site, try `23CSE001` and `22CSE009`. A run takes 30-90 s (`maxDuration` is 300 s).

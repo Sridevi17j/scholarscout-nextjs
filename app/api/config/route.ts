@@ -12,7 +12,7 @@ export async function GET() {
     db: hasDb(),
     search: hasSearch() ? "live" : "off",
     email: sendEmailsEnabled() ? "gmail" : "dry-run",
-    llm: { provider: "nvidia", models: llmModels(), ready: hasLlm() },
+    llm: { models: llmModels().map((m) => m.label), ready: hasLlm() },
     mcp_endpoint: Boolean(process.env.MCP_AUTH_TOKEN),
   };
   return Response.json(config);

@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "That does not look like an admission number (e.g. 23CSE001)." }, { status: 400 });
   }
   if (!hasDb() || !hasLlm()) {
-    const missing = [!hasDb() && "MONGODB_URI", !hasLlm() && "NVIDIA_API_KEY"].filter(Boolean).join(", ");
+    const missing = [!hasDb() && "MONGODB_URI", !hasLlm() && "GROQ_API_KEY or NVIDIA_API_KEY"].filter(Boolean).join(", ");
     return Response.json({ error: `Server is missing ${missing}. Add it to .env.local or the Vercel env vars.` }, { status: 503 });
   }
   const model = typeof body.model === "string" ? body.model : undefined;

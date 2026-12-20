@@ -78,14 +78,7 @@ export async function runAgent(admissionNo: string, emit: (e: AgentEvent) => voi
       const msg = completion.choices[0]?.message;
       if (!msg) break;
       const calls = (msg.tool_calls || []).filter((c) => c.type === "function");
-      // Some reasoning models (e.g. Kimi) need their reasoning sent back with the tool calls.
-      const reasoning = (msg as { reasoning_content?: string }).reasoning_content;
-      messages.push({
-        role: "assistant",
-        content: msg.content ?? "",
-        tool_calls: calls.length ? calls : undefined,
-        ...(reasoning ? { reasoning_content: reasoning } : {}),
-      } as ChatCompletionMessageParam);
+      messages.push({ role: "assistant", content: msg.content ?? "", tool_calls: calls.length ? calls : undefined });
       if (!calls.length) break; // the model is done
 
       for (const call of calls) {
@@ -143,7 +136,7 @@ export async function runAgent(admissionNo: string, emit: (e: AgentEvent) => voi
 
     if (!state.student) {
       const who = modelsUsed.join(" → ") || "The LLM";
-      emit({ type: "error", message: `${who} answered without looking up the student. Try again or change NVIDIA_MODEL.` });
+      emit({ type: "error", message: `${who} answered without looking up the student. Try again or change GROQ_MODEL / NVIDIA_MODEL.` });
       return;
     }
     emit(done(state, modelsUsed));

@@ -10,7 +10,7 @@ A student types their **admission number** (e.g. `23CSE001`). The agent:
 ## Features
 - **F1 Lookup**: admission number in, student record out. Unknown number: "We couldn't find ..." state.
 - **F2 Web search**: Tavily, limited to trusted domains (scholarships.gov.in, aicte.gov.in, buddy4study.com, tn.gov.in, ...). Without `TAVILY_API_KEY`, saved scholarships only.
-- **F3 LLM**: NVIDIA API (`NVIDIA_API_KEY`), OpenAI-compatible. `NVIDIA_MODEL` is a comma-separated fallback list.
+- **F3 LLM**: Groq first (`GROQ_API_KEY`, `openai/gpt-oss-120b`), NVIDIA as backup (`NVIDIA_API_KEY`, `poolside/laguna-xs-2.1`, `nvidia/nemotron-3.5-super-vl-120b-a12b`). Both OpenAI-compatible. `GROQ_MODEL` / `NVIDIA_MODEL` are comma-separated lists; each model gets `LLM_TIMEOUT_MS` (20 s) before the next one is tried.
 - **F4 Rule checks**: income, CGPA, Class 12 percentile, gender, category, state, year, first graduate, government school, disability, orphan, last date. Each result has reasons like `✓ income Rs 1.8L ≤ Rs 4.5L`.
 - **F5 Email**: Gmail SMTP when `SEND_EMAILS=true`; dry run (no send, preview on the page) when false. The address always comes from MongoDB.
 - **F6 Memory**: a scholarship emailed once is never emailed again (`scholarship_emails`). A second run still shows it, marked "Emailed to you earlier".
@@ -33,24 +33,24 @@ All JSON. Types are in `lib/types.ts`.
 What is connected. Never returns secrets.
 ```json
 200 { "db": true, "search": "live" | "off", "email": "gmail" | "dry-run",
-      "llm": { "provider": "nvidia", "models": ["moonshotai/kimi-k3.1-pro", "z-ai/glm-5.3-flash"], "ready": true },
+      "llm": { "models": ["groq:openai/gpt-oss-120b", "nvidia:poolside/laguna-xs-2.1"], "ready": true },
       "mcp_endpoint": false }
 ```
 
 ### `POST /api/find`
-Request: `{ "admission_no": "23CSE001", "model": "z-ai/glm-5.3-flash" }` (`model` optional: which `NVIDIA_MODEL` entry goes first)
+Request: `{ "admission_no": "23CSE001", "model": "groq:openai/gpt-oss-120b" }` (`model` optional: which entry of `llm.models` goes first)
 
 Errors (plain JSON, before the stream starts):
 | Status | Body | When |
 |---|---|---|
 | 400 | `{ "error": "Send JSON: ..." }` | body is not JSON |
 | 400 | `{ "error": "That does not look like an admission number (e.g. 23CSE001)." }` | fails `^\d{2}[A-Z]{2,4}\d{3}$` after trim + uppercase |
-| 503 | `{ "error": "Server is missing MONGODB_URI, NVIDIA_API_KEY. ..." }` | required env var missing |
+| 503 | `{ "error": "Server is missing MONGODB_URI, GROQ_API_KEY or NVIDIA_API_KEY. ..." }` | required env var missing |
 
 Success: `200`, `Content-Type: text/event-stream`. Each event is one line `data: <json>` followed by a blank line:
 | `type` | Fields | Meaning |
 |---|---|---|
-| `brain` | `model` | an LLM answered (a second one means fallback) |
+| `brain` | `model` | an LLM answered, as `provider:model` (a second one means fallback) |
 | `start` | `node`, `args?` | the agent called a tool (`args` only for `search_web`, `read_page`) |
 | `node` | `node`, `log: string[]`, `student?: {name, course, department, year}` | the tool finished; `log` is plain English. Lines starting `x ` are failures, `✓ ` passes |
 | `done` | `outcome, dry_run, email: {to, subject, body} \| null, student: {name, email} \| null, matches: Match[], skipped: string[], models_used: string[]` | last event of a run. `student: null` means not found |
